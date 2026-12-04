@@ -328,7 +328,7 @@ body:not([data-workspace="simulation"]) .library{display:none}
 
         <div class="check-row"><input id="showProjection" type="checkbox" checked><label for="showProjection">投影（视场、扫描射线和墙地落点）</label></div>
         <div class="check-row"><input id="selectedOnly" type="checkbox"><label for="selectedOnly">仅显示选中器件的投影</label></div>
-        <div class="note">橙色内圈为旋转雷达的最小量程。为便于观察，垂直发散角小于 4° 时按 4° 示意。</div>
+        <div class="note">橙色边界标出最小量程。旋转雷达的垂直发散角小于 4° 时按 4° 示意。超声波用绿色标出发射波、青色标出有效回波。</div>
         <div class="control-row"><span>动态扫描倍率</span><select id="scanSpeed"><option value="0.05">0.05×</option><option value="0.1" selected>0.1×</option><option value="0.25">0.25×</option><option value="1">1×</option></select></div>
         <div class="control-row"><span>外壳透明度</span><input id="opacity" type="range" min="0.18" max="1" step="0.02" value="1"></div>
       </div>
@@ -695,11 +695,12 @@ function drawRays(){
   patch(valid,color,flat?.96:.56);patch(invalid,0xffd591,.82);line(surfaceEdges,color,.98);
   const zones=s.type==="tofsense"?Number(s.resolution):0;
   const nr=zones||(flat?1:9),nc=zones||(flat?Math.max(41,Math.ceil(s.hFov/2)+1):25);
-  const rays=[],hits=[],corners=[],fan=[];
+  const rays=[],hits=[],corners=[],fan=[],nearEdge=[];
   const cast=(a,b)=>{
    const d=fovDir(s,a,b).applyQuaternion(q);
    return {d,r:intersectRoom(origin,d,range,min)};
   };
+  const innerPoint=({d,r})=>origin.clone().addScaledVector(d,Math.min(min,r.distance));
   if(s.type==="ultrasonic"){
    const paths=Array.from({length:25},(_,i)=>cast(-H/2+H*i/24,0));
    acousticWaves.push({sensor:s,origin,paths,distance:Math.max(...paths.map(({r})=>r.distance))});
@@ -707,20 +708,20 @@ function drawRays(){
   if(s.type!=="ultrasonic")for(let j=0;j<nr;j++)for(let i=0;i<nc;i++){
    const a=zones?zoneAngle(i,nc,H):scanAngle(i,nc,H);
    const b=zones?zoneAngle(j,nr,V):nr===1?0:V*(j/(nr-1)-.5);
-   const {d,r}=cast(a,b);
+   const sample=cast(a,b),{d,r}=sample;
    if(r.valid)hits.push(...r.end.clone().addScaledVector(d,-.004).toArray());
-   if(s.type!=="lidar2d"&&(zones||(j%2===0&&i%2===0)))rays.push(...origin.toArray(),...r.end.toArray());
+   if(s.type!=="lidar2d"&&r.distance>min&&(zones||(j%2===0&&i%2===0)))rays.push(...innerPoint(sample).toArray(),...r.end.toArray());
   }
   if(flat){
    const n=Math.max(60,Math.ceil(s.hFov*2));
    const lidar=s.type==="lidar2d",spread=V>0?Math.max(V,rad(4))/2:0;
-   const nearEdge=[],upperEdge=[],lowerEdge=[];
+   const upperEdge=[],lowerEdge=[];
    let prev=null,prevNear=null,prevUpper=null,prevLower=null;
    for(let i=0;i<=n;i++){
-    const a=-H/2+H*i/n,{d,r}=cast(a,0),p=r.end;
-    const inner=origin.clone().addScaledVector(d,Math.min(min,r.distance));
+    const a=-H/2+H*i/n,sample=cast(a,0),p=sample.r.end;
+    const inner=innerPoint(sample);
     if(prev)fan.push(...inner.toArray(),...prevNear.toArray(),...prev.toArray(),...inner.toArray(),...prev.toArray(),...p.toArray());
-    if(lidar&&prevNear&&min>0)nearEdge.push(...prevNear.toArray(),...inner.toArray());
+    if(prevNear&&min>0)nearEdge.push(...prevNear.toArray(),...inner.toArray());
     if(lidar&&spread>0){
      const upper=cast(a,spread).r.end,lower=cast(a,-spread).r.end;
      if(prevUpper){upperEdge.push(...prevUpper.toArray(),...upper.toArray());lowerEdge.push(...prevLower.toArray(),...lower.toArray());}
@@ -730,37 +731,58 @@ function drawRays(){
     prev=p;prevNear=inner;
    }
    patch(fan,color,lidar?.16:.52);
-   line(nearEdge,0xff9f21,1);line(upperEdge,color,.8);line(lowerEdge,color,.8);
+   line(upperEdge,color,.8);line(lowerEdge,color,.8);
    if(!lidar)for(const a of [-H/2,0,H/2])corners.push(...origin.toArray(),...cast(a,0).r.end.toArray());
-  }else for(const [a,b] of [[-H/2,-V/2],[H/2,-V/2],[H/2,V/2],[-H/2,V/2]]){
-   corners.push(...origin.toArray(),...cast(a,b).r.end.toArray());
+  }else{
+   const angles=[[-H/2,-V/2],[H/2,-V/2],[H/2,V/2],[-H/2,V/2]];
+   for(const [i,[a,b]] of angles.entries()){
+    corners.push(...origin.toArray(),...cast(a,b).r.end.toArray());
+    if(min<=0)continue;
+    const [nextA,nextB]=angles[(i+1)%angles.length];
+    let previous=innerPoint(cast(a,b));
+    for(let j=1;j<=12;j++){
+     const fraction=j/12;
+     const point=innerPoint(cast(a+(nextA-a)*fraction,b+(nextB-b)*fraction));
+     nearEdge.push(...previous.toArray(),...point.toArray());
+     previous=point;
+    }
+   }
   }
+  line(nearEdge,0xff9f21,1);
+  if(min>0&&H===0&&(flat||V===0))glowDots(laserRoot,innerPoint(cast(0,0)).toArray(),0xff9f21,5);
   line(corners,color,.92);
+  const scanRays=new THREE.Group();
   if(flat&&s.type!=='lidar2d'){
    for(let i=0;i<rays.length;i+=6){
     const a=new THREE.Vector3(...rays.slice(i,i+3)),b=new THREE.Vector3(...rays.slice(i+3,i+6)),delta=b.clone().sub(a),len=delta.length();
     if(len<1e-6)continue;
     const direction=delta.clone().normalize(),mid=a.clone().addScaledVector(delta,.5);
     const outer=new THREE.Mesh(new THREE.CylinderGeometry(.0028,.0028,len,8),new THREE.MeshBasicMaterial({color,toneMapped:false,transparent:true,opacity:.78,depthWrite:false}));
-    outer.position.copy(mid);outer.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),direction);laserRoot.add(outer);
+    outer.position.copy(mid);outer.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),direction);scanRays.add(outer);
     const core=new THREE.Mesh(new THREE.CylinderGeometry(.00135,.00135,len,8),new THREE.MeshBasicMaterial({color:0xf4fbff,toneMapped:false,transparent:true,opacity:1,depthWrite:false}));
-    core.position.copy(mid);core.quaternion.copy(outer.quaternion);laserRoot.add(core);
+    core.position.copy(mid);core.quaternion.copy(outer.quaternion);scanRays.add(core);
    }
-  }else line(rays,color,.9);
+  }else drawSegments(scanRays,rays,color,.9);
   if(active)glowDots(laserRoot,hits,color,zones?4.5:5.5);
-  if(s.type!=="lidar2d"&&hits.length){
+  if(s.type!=="lidar2d"&&s.type!=="ultrasonic"){
+   if(scanRays.children.length)laserRoot.add(scanRays);
+   const beams=scanRays.children.map(({material})=>({material,opacity:material.opacity}));
    const pulse=glowDots(laserRoot,hits,color,8);
-   pulse.visible=false;
-   samplingPulses.push({sensor:s,pulse});
+   if(pulse)pulse.visible=false;
+   if(beams.length||pulse)samplingPulses.push({sensor:s,beams,pulse});
   }
  }
 }
 function drawMovingBeam(){
  clearGroup(movingBeamRoot);if(mainViewMode!=="simulation"||!$("showProjection").checked||!roomBounds)return;
- for(const {sensor,pulse} of samplingPulses){
-  const phase=(scanClock*sensor.hz)%1;
-  pulse.visible=sensor.hz>0&&phase<.5;
-  pulse.material.uniforms.diameter.value=(11-10*phase)*Math.min(devicePixelRatio,2);
+ for(const {sensor,beams,pulse} of samplingPulses){
+  const phase=sensor.hz>0?(scanClock*sensor.hz)%1:1;
+  const brightness=.25+.75*Math.max(0,1-2*phase);
+  for(const {material,opacity} of beams)material.opacity=opacity*brightness;
+  if(pulse){
+   pulse.visible=phase<.5;
+   pulse.material.uniforms.diameter.value=(11-10*phase)*Math.min(devicePixelRatio,2);
+  }
  }
  for(const {sensor,origin,paths,distance} of acousticWaves){
   if(sensor.hz<=0)continue;
@@ -981,7 +1003,7 @@ function loadCadModel(){
     modelSize=box.getSize(new THREE.Vector3()); modelCenter=box.getCenter(new THREE.Vector3());robotBaseCenter.copy(modelCenter);cadModel.rotation.order="ZXY"; floorZ=currentMode==="cad"?-.171:box.min.z;applyRobotPose();
     $("cadDimensions").textContent=`3D 模型外廓约：${Math.round(modelSize.x*1000)} × ${Math.round(modelSize.y*1000)} × ${Math.round(modelSize.z*1000)} mm（X×Y×Z）\n单位mm；地面参考来自图纸与补建轮底。`;
     renderLayers(); updateStats(); roomRefresh();  applySavedRobotPose(); fitCamera();
-    if(!selectedId&&sensors.some(s=>s.id==="a1-lds")){selectSensor("a1-lds");}
+    if(!selectedId&&sensors.some(s=>s.id==="a1-lds"))selectSensor("a1-lds",false);
     $("footerStatus").textContent="3D 模型加载完成";runAlgorithm();
   },xhr=>{
     const percent = xhr.total > 0 ? Math.floor(xhr.loaded / xhr.total * 100) : null;
@@ -1231,7 +1253,7 @@ function updatePropertyKeySummary(s){
   $("propertyKeySummary").textContent=`${typeName} · ${s.model||"未填写型号"}
 安装位置：X ${s.posMm[0]} / Y ${s.posMm[1]} / Z ${s.posMm[2]} mm
 姿态：Yaw ${s.yaw}° / Pitch ${s.pitch}° / Roll ${s.roll}°
-视场：${s.hFov}° × ${s.vFov}° · 量程：${s.minRange}–${s.range} mm · 更新频率：${s.hz} Hz`;
+视场：${s.hFov}° × ${s.vFov}° · 量程：${s.minRange}–${s.range} mm · 更新频率：${s.hz} Hz${s.type==="tofsense"?` · ${s.resolution} × ${s.resolution} 点阵`:""}`;
 }
 function fillProperties(s){
   $("emptyState").classList.add("hidden"); $("propertyPanel").classList.remove("hidden");
@@ -1245,8 +1267,8 @@ function fillProperties(s){
   $("pVFov").disabled=(lineTypes.has(s.type)&&s.type!=="lidar2d")||s.type==="imu";$("pHFov").disabled=s.type==="imu";$("pRange").disabled=s.type==="imu";$("pMin").disabled=s.type==="imu";
   $("heightInfo").textContent="光学中心距参考地面："+(s.posMm[2]-groundZ*1000).toFixed(1)+" mm"+(s.type==="lidar2d"?"；水平单平面扫描，垂直发散角为 "+s.vFov+"°。":(lineTypes.has(s.type)?"；单扫描面，垂直FOV不参与计算。":""));
 }
-function selectSensor(id){
- if(mainViewMode==="simulation")showInspector("sensor");
+function selectSensor(id,openInspector=true){
+ if(openInspector&&mainViewMode==="simulation")showInspector("sensor");
   selectedId=id;
   const s=sensors.find(x=>x.id===id); if(!s)return;
   setPoseTool(null);lastRayFrame=0;
