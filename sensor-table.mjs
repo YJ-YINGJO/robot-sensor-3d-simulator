@@ -1,4 +1,4 @@
-import {pixelModes, presetFor} from "./sensor-presets.mjs";
+import {isFixedFocusRgb, pixelModes, presetFor} from "./sensor-presets.mjs";
 import {auditSensorConfig} from "./sensor-audit.mjs";
 
 const fields = [
@@ -17,6 +17,7 @@ const optionalNumbers = new Set(["resolution","pixelWidth","sampleCount","angleS
 
 export function sensorRows(sensors) {
   return [fields.map(([header])=>header),...sensors.map(sensor=>fields.map(([,key])=>{
+    if(isFixedFocusRgb(sensor)&&(key==="range"||key==="minRange"))return null;
     const [property,index]=key.split(".");
     return (index===undefined?sensor[property]:sensor[property][index])??null;
   }))];
@@ -41,6 +42,10 @@ export function sensorsFromRows([headers,...values], allowedTypes) {
         continue;
       }
       if((value==null||value==="")&&optionalNumbers.has(key))continue;
+      if((value==null||value==="")&&isFixedFocusRgb(sensor)&&(key==="range"||key==="minRange")){
+        sensor[key]=0;
+        continue;
+      }
       if(typeof value!=="number"||!Number.isFinite(value))reject(header);
       const [property,slot]=key.split(".");
       if(slot===undefined)sensor[property]=value;

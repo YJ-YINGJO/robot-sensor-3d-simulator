@@ -1,4 +1,6 @@
 // Values transcribed from the supplied A1 sensor parameter table, Sheet1 rows 2–7.
+export const rgbCamera={width:1920,height:1080,focusMm:3000,focalLengthMm:1.86,fNumber:1.8};
+export const isFixedFocusRgb=sensor=>sensor.type==="rgb"&&String(sensor.model).trim().toUpperCase()==="2M FF";
 export const presets = {
   "LDS-50C-E": {
     defaults: {hFov:360, vFov:Math.atan(0.005)*180/Math.PI, minRange:100, hz:10, dims:[55.5,55.5,51.7]},
@@ -25,8 +27,8 @@ export const presets = {
     ],
   },
   "2M FF": {
-    defaults: {hFov:180*16/Math.hypot(16,9), vFov:180*9/Math.hypot(16,9),
-      diagonalFov:180, minRange:0, range:3000, hz:30},
+    defaults: {hFov:fishEyeFov(180)[0], vFov:fishEyeFov(180)[1],
+      diagonalFov:180, minRange:0, range:0, hz:30},
   },
   "TOFSense-M S": {
     defaults: {hFov:45, vFov:45, minRange:15, hz:15, resolution:8, dims:[35.6,7,13]},
@@ -62,7 +64,8 @@ export function pixelModes(sensor) {
 }
 
 export function fishEyeFov(diagonal) {
-  return [diagonal*16/Math.hypot(16,9),diagonal*9/Math.hypot(16,9)];
+  const {width,height}=rgbCamera,size=Math.hypot(width,height);
+  return [diagonal*width/size,diagonal*height/size];
 }
 
 export function lineSamples(sensor) {

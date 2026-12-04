@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Robot Sensor 3D Simulator V2.10.0</title>
+<title>Robot Sensor 3D Simulator V2.10.1</title>
 <link rel="icon" href="data:,">
 <style>
 :root{--bg:#eef2f6;--panel:#fff;--line:#d8e0e8;--ink:#1f2d3d;--muted:#647789;--navy:#17324b;--blue:#2876a8;--teal:#11817f;--red:#c64c4c;--yellow:#d69b2d;--green:#31936b}
@@ -94,7 +94,7 @@ button.primary{color:#fff;background:#17688c;border-color:#17688c}.view-toolbar 
 .algorithm-map-legend .sw{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
 .coverage-boundary{opacity:.8}
 .move-pad{display:grid;grid-template-columns:repeat(3,auto);gap:5px;justify-content:center}.move-pad button{font-size:11px;padding:6px 8px;white-space:nowrap}
-.algorithm-map-legend{font-size:12px;line-height:1.9}.algorithm-map-legend .intensity-bar{height:12px;width:190px;border-radius:6px;background:linear-gradient(90deg,#2448d8,#16c8ed,#a7e63b,#ffe13b,#ff492e);margin:7px 0;border:1px solid #ffffff55}
+.algorithm-map-legend{font-size:12px;line-height:1.9}.algorithm-map-legend .intensity-bar{height:12px;width:190px;border-radius:6px;background:linear-gradient(90deg,#67121a,#ff3131);margin:7px 0;border:1px solid #ffffff55}
 
 
 .toolbar-select{height:31px;border:1px solid var(--line);border-radius:7px;padding:0 8px;background:#fff;color:var(--ink);font-size:11px}
@@ -208,7 +208,7 @@ body:not([data-workspace="simulation"]) .library{display:none}
 </head>
 <body>
 <header class="topbar">
-  <div class="brand">传感器仿真工作台 <small>V2.10.0</small></div>
+  <div class="brand">传感器仿真工作台 <small>V2.10.1</small></div>
   <nav class="workspaces" aria-label="工作区">      <button id="modeSimulation" class="active">3D仿真</button>
       <button id="modePointCloud">算法点云</button>
       <button id="modeSlam">动态SLAM</button>
@@ -223,20 +223,25 @@ body:not([data-workspace="simulation"]) .library{display:none}
       <summary>方案管理 ▾</summary>
       <div class="menu-pop">
         <button id="btnSave">保存方案</button>
-        <button id="btnExport">导出配置</button>
-        <button id="btnImport">导入配置</button>
-        <button id="btnExportTable">导出器件参数表 (.xlsx)</button>
-        <button id="btnImportTable">导入器件参数表 (.xlsx)</button>
-        <button id="btnResetDefaults">恢复当前布局器件默认参数</button>
+        <button id="btnExportTable">导出参数 (.xlsx)</button>
+        <button id="btnImportTable">导入参数</button>
         <button id="btnPrint">打印报告</button>
       </div>
     </details>
-    <input id="robotModelFile" type="file" accept=".glb" hidden>
-    <button id="importRobotModel" title="添加独立 GLB 文件，模型单位为米">添加 3D 模型</button>
-    <input id="fileImport" type="file" accept=".json,application/json" class="hidden">
-    <input id="tableImport" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="hidden">
+    <input id="robotModelFile" type="file" accept=".glb,.obj,.stl" hidden>
+    <button id="importRobotModel" title="支持 GLB、OBJ 和 STL">添加 3D 模型</button>
+    <button id="btnResetDefaults">重置全部默认参数</button>
+    <input id="tableImport" type="file" accept=".xlsx,.json" hidden>
   </div>
 </header>
+<dialog id="modelImportOptions" style="width:min(340px,90vw);border:1px solid var(--line);border-radius:8px">
+  <form method="dialog">
+    <h2 class="dock-heading">模型导入设置</h2>
+    <div class="field"><label for="modelImportUnit">模型单位</label><select id="modelImportUnit"><option value="mm">毫米</option><option value="m">米</option></select></div>
+    <div class="field"><label for="modelImportUp">模型朝上轴</label><select id="modelImportUp"><option value="y">Y 向上</option><option value="z">Z 向上</option></select></div>
+    <div class="actions"><button value="cancel" type="submit">取消</button><button value="import" type="submit" class="primary">载入模型</button></div>
+  </form>
+</dialog>
 <div class="main">
   <aside class="panel left">
     <h2 class="dock-heading">传感器布局</h2>
@@ -311,8 +316,8 @@ body:not([data-workspace="simulation"]) .library{display:none}
         <div class="field"><label>水平FOV (°)</label><input id="pHFov" type="number" min="0" max="360" step="0.1"></div>
         <div class="field"><label id="pVFovLabel">垂直FOV (°)</label><input id="pVFov" type="number" min="0" max="180" step="0.1"></div>
       </div>
-      <div class="field-grid"><div class="field"><label>最大量程 (mm)</label><input id="pRange" type="number" min="0" step="1"></div><div class="field"><label>最小量程 (mm)</label><input id="pMin" type="number" min="0" step="1"></div></div>
-<div class="field"><label>扫描 / 更新频率 (Hz)</label><input id="pHz" type="number" min="0" max="1000" step="0.1"></div>
+      <div id="pRangeFields" class="field-grid"><div class="field"><label>最大量程 (mm)</label><input id="pRange" type="number" min="0" step="1"></div><div class="field"><label>最小量程 (mm)</label><input id="pMin" type="number" min="0" step="1"></div></div>
+<div class="field"><label id="pHzLabel" for="pHz">扫描 / 更新频率 (Hz)</label><input id="pHz" type="number" min="0" max="1000" step="0.1"></div>
 <div id="resolutionField" class="field hidden"><label for="pResolution">点阵测距模式</label><select id="pResolution"><option value="4">4 × 4</option><option value="8">8 × 8</option></select></div>
 <div class="field"><label>Yaw 偏航快调 <output id="yawValue"></output></label><input id="yawSlider" type="range" min="-360" max="360" step="0.5"></div>
 <div class="field"><label>Pitch 俯仰快调 <output id="pitchValue"></output></label><input id="pitchSlider" type="range" min="-180" max="180" step="0.5"></div>
@@ -405,21 +410,21 @@ body:not([data-workspace="simulation"]) .library{display:none}
       </aside>
       <section class="algorithm-view">
         <div id="algorithmCanvasHost"></div>
-        <div class="algorithm-map-legend"><b>点云回波强度（模拟归一化）</b><div class="intensity-bar"></div><div style="display:flex;justify-content:space-between"><span>弱 0.0</span><span>中 0.5</span><span>强 1.0</span></div><div>蓝色：弱回波；青 / 黄：中等；红色：强回波</div><div>墙面 / 地面均参与首回波计算</div><div>非实测RSSI，需实机标定</div></div>
+        <div class="algorithm-map-legend"><b>点云回波强度（模拟归一化）</b><div class="intensity-bar"></div><div style="display:flex;justify-content:space-between"><span>弱 0.0</span><span>中 0.5</span><span>强 1.0</span></div><div>回波越强，红点越亮、越大</div><div>墙面 / 地面均参与首回波计算</div><div>非实测RSSI，需实机标定</div></div>
         <div class="algorithm-view-caption" id="algorithmVisualSummary">实体场景视图：机器人、传感器与墙地。</div>
       </section>
       <aside class="algorithm-results">
         <div class="section-title">仿真结果</div>
         <div id="algorithmResult" class="result" role="status">切换到算法点云查看墙面与地面回波。</div>
         <div class="section-title">结果说明</div>
-        <div class="note">点云颜色表示模拟回波强度，不是相机图像或实测RSSI。模型、材质和传感器参数需实测标定。</div>
+        <div class="note">红点亮度和大小表示模拟回波强度。模型、材质和传感器参数需实测标定。</div>
       </aside>
     </div>
   </div>
 </div>
 
 <footer class="footer">
-  <span>本地仿真 · V2.10.0</span>
+  <span>本地仿真 · V2.10.1</span>
   <span id="footerStatus">正在初始化</span>
 </footer>
 
@@ -441,7 +446,7 @@ const {rect,clip,diskClip,partition,firstReturn}=await import("./geometry.mjs");
 const {auditSensorConfig}=await import("./sensor-audit.mjs");
 const {Slam,echoStrength,playbackBudget,scanAngle,roomSlamScene}=await import("./slam.mjs");
 const {opticalReturnStrength}=await import("./optics.mjs");
-const {presetFor,presetValues,pixelModes,fishEyeFov,lineSamples}=await import("./sensor-presets.mjs");
+const {presetFor,presetValues,pixelModes,fishEyeFov,lineSamples,rgbCamera,isFixedFocusRgb}=await import("./sensor-presets.mjs");
 const [THREE, {OrbitControls}, {TransformControls}, {GLTFLoader}, {RoundedBoxGeometry}] = await Promise.all([
  import("three"), import("three/addons/controls/OrbitControls.js"), import("three/addons/controls/TransformControls.js"), import("three/addons/loaders/GLTFLoader.js"), import("three/addons/geometries/RoundedBoxGeometry.js")]);
 startupStage = "3D场景初始化失败";
@@ -459,7 +464,8 @@ const rad = d => d*Math.PI/180;
 const deg = r => r*180/Math.PI;
 const mmToM = v => Number(v)*0.001;
 const clone = x => JSON.parse(JSON.stringify(x));
-const TOOL_VERSION = "2.10.0";
+const TOOL_VERSION = "2.10.1";
+const laserPointColor=0xff2525;
 
 const catalog = [
   {type:"lidar2d",name:"2D激光雷达",sub:"360°水平单平面扫描",model:"LDS-50C-E",range:15000,hFov:360,vFov:0.286,color:"#e18b35"},
@@ -467,7 +473,7 @@ const catalog = [
   {type:"tof",name:"ToF测距传感器",sub:"单点 / 多区 / 阵列测距",model:"ToF Sensor",range:3000,hFov:45,vFov:45,color:"#2a9d8f"},
   {type:"rgbd",name:"RGB-D深度相机",sub:"结构光 / 深度图像",model:"DaBai DW2",range:3000,hFov:91,vFov:62,color:"#3185bd"},
   {type:"stereo",name:"双目深度相机",sub:"双目视差深度感知",model:"Stereo Camera",range:5000,hFov:90,vFov:60,color:"#477bb5"},
-  {type:"rgb",name:"RGB视觉相机",sub:"广角 / 鱼眼 / 普通视觉",model:"2M FF",range:3000,hFov:120,vFov:80,color:"#6b76c8"},
+  {type:"rgb",name:"RGB视觉相机",sub:"2M FF 定焦鱼眼成像",model:"2M FF",range:0,hFov:120,vFov:80,color:"#6b76c8"},
   {type:"ssl",name:"线激光测距传感器",sub:"近距线激光 / 贴边感知",model:"SSL-20N",range:400,hFov:110,vFov:0,color:"#c35c9a"},
   {type:"gs2",name:"近距线阵光学传感器",sub:"低矮障碍 / 窄缝 / 近距检测",model:"GS2-808/805",range:300,hFov:108,vFov:0,color:"#5a9b55"},
   {type:"tofsense",name:"多区ToF传感器",sub:"多区域三维测距",model:"TOFSense-M S",range:4000,hFov:45,vFov:45,color:"#1a9c9a"},
@@ -509,7 +515,10 @@ function normalizeSensor(s){if(s.type==="tofsense"&&![4,8].includes(Number(s.res
   for(const key of ["sampleCount","angleStep","diagonalFov","pixelWidth"]){
     if(s[key]==null&&preset[key]!=null)s[key]=preset[key];
   }
-  if(s.diagonalFov!=null&&s.model==="2M FF")[s.hFov,s.vFov]=fishEyeFov(s.diagonalFov);
+  if(isFixedFocusRgb(s)){
+    [s.hFov,s.vFov]=fishEyeFov(s.diagonalFov);
+    s.minRange=0;s.range=0;
+  }
   if(s.source==="A1传感器分布图")s.source="内置布局";
   if(typeof s.note==="string"){
     s.note=s.note.replace("实体外壳使用CAD顶部凸塔","实体外壳使用 3D 模型顶部凸塔")
@@ -547,7 +556,7 @@ const initialCadSensors = [
   a1FrontSensor("a1-tof-4",12,"tofsense","ToFSense-M 右侧水平点阵","ToFSense-M S",312.2,137,a1YawLeft(70),0,0,45,45,4000,15,60,[35.6,13,7],
     "右侧下沿水平椭圆窗；离地137mm；左转70°；侧向近距3D补盲。"),
   a1FrontSensor("a1-rgb",13,"rgb","2M FF RGB摄像头","2M FF",8.5,209,180,0,0,120,80,3000,0,30,[28,25,28],
-    "前脸中央圆形镜头；离地209mm；方向朝前。表中对角 FOV 为 180°±5%；画面按 16:9 等距鱼眼模型估算，3 m 是显示距离。")
+    "前脸中央圆形镜头；离地209mm；方向朝前。对角 FOV 180°±5%；按 16:9 等距鱼眼模型估算投影。")
 ];
 const apertureXY={"a1-dw2": [0, -207], "a1-ssl-l": [-138, -185], "a1-ssl-r": [138, -185], "a1-gs2-1": [-154, -164], "a1-gs2-2": [-46, -211], "a1-gs2-3": [46, -211], "a1-gs2-4": [154, -164], "a1-tof-1": [-179.7, -91.9], "a1-tof-2": [-118.6, -187], "a1-tof-3": [118.6, -187], "a1-tof-4": [179.7, -91.9], "a1-rgb": [0, -218.5]};
 for(const s of initialCadSensors){
@@ -666,6 +675,12 @@ function chassisHit(raycaster,chassis,sensor,origin,direction,range){
  return raycaster.intersectObject(chassis,true).find(hit=>hit.object.visible)||null;
 }
 function laserDir(a,b){return new THREE.Vector3(Math.sin(a)*Math.cos(b),Math.cos(a)*Math.cos(b),Math.sin(b));}
+function cameraSceneRange(origin){
+ const b=roomBounds;
+ return Math.hypot(Math.max(Math.abs(b.xmin-origin.x),Math.abs(b.xmax-origin.x)),
+   Math.max(Math.abs(b.ymin-origin.y),Math.abs(b.ymax-origin.y)),
+   Math.max(Math.abs(b.zmin-origin.z),Math.abs(b.zmax-origin.z)));
+}
 function rectangularFov(s){return !s.diagonalFov&&["lidar3d","tof","tofsense","rgbd","stereo","rgb","flow","cliff"].includes(s.type)&&s.hFov<179.9&&s.vFov<179.9;}
 function fovDir(s,a,b){
  if(s.diagonalFov>0){
@@ -755,7 +770,7 @@ function glowDots(root,pts,color,size){
  const mat=new THREE.ShaderMaterial({
    uniforms:{tint:{value:new THREE.Color(color)},diameter:{value:size*Math.min(devicePixelRatio,2)}},
    vertexShader:'uniform float diameter; void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_PointSize=diameter;}',
-   fragmentShader:'uniform vec3 tint; void main(){float d=length(gl_PointCoord-vec2(.5))*2.;if(d>1.)discard;float halo=1.-smoothstep(.18,1.,d);float core=1.-smoothstep(.02,.28,d);vec3 c=mix(tint,vec3(1.),core*.72);gl_FragColor=vec4(c,halo*.98);}',
+   fragmentShader:'uniform vec3 tint; void main(){float d=length(gl_PointCoord-vec2(.5))*2.;if(d>1.)discard;float halo=1.-smoothstep(.18,1.,d);float core=1.-smoothstep(.02,.28,d);gl_FragColor=vec4(min(tint*(1.+core*.25),1.),halo*.98);}',
    transparent:true,depthWrite:false,depthTest:true,toneMapped:false
  });
  const obj=new THREE.Points(geo,mat);obj.renderOrder=16;root.add(obj);return obj;
@@ -767,9 +782,10 @@ function drawRays(){
  const line=(pts,color,opacity)=>drawSegments(laserRoot,pts,color,opacity);
  const patch=(pts,color,opacity)=>{if(!pts.length)return;const geo=new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(pts,3));const obj=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color,transparent:true,opacity,side:THREE.DoubleSide,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,toneMapped:false}));obj.renderOrder=5;laserRoot.add(obj);};
  for(const s of visibleSensors()){
-  const g=sensorObjects.get(s.id);if(!g||s.range<=0||s.type==='imu')continue;
+  const g=sensorObjects.get(s.id),fixedFocus=isFixedFocusRgb(s);
+  if(!g||(!fixedFocus&&s.range<=0)||s.type==='imu')continue;
   const highlightCliff=s.type==="cliff"&&s.id===selectedId;
-  const origin=g.getWorldPosition(new THREE.Vector3()),q=g.getWorldQuaternion(new THREE.Quaternion()),range=mmToM(s.range),min=mmToM(s.minRange||0),color=s.color,H=rad(s.hFov),V=rad(s.vFov),flat=lineTypes.has(s.type),active=!['rgb','stereo','flow','ultrasonic'].includes(s.type);
+  const origin=g.getWorldPosition(new THREE.Vector3()),q=g.getWorldQuaternion(new THREE.Quaternion()),range=fixedFocus?cameraSceneRange(origin):mmToM(s.range),min=mmToM(s.minRange||0),color=s.color,H=rad(s.hFov),V=rad(s.vFov),flat=lineTypes.has(s.type),active=!['rgb','stereo','flow','ultrasonic'].includes(s.type)&&!(s.model==="DaBai DW2"&&!s.profile?.startsWith("depth"));
   const valid=[],invalid=[],surfaceEdges=[];
   if(!s.diagonalFov&&s.type!=="ultrasonic"&&insideRoom(origin))for(const face of surfaceList()){
    if(origin.clone().sub(face.base).dot(face.n)<=1e-6)continue;
@@ -784,7 +800,7 @@ function drawRays(){
   const zones=s.type==="tofsense"?Number(s.resolution):0;
   const image=imageSampling(s,31),samples=lineSamples(s);
   const nr=zones||(flat?1:image?.[1]||9),nc=zones||(flat?Math.min(241,samples||Math.max(41,Math.ceil(s.hFov/2)+1)):image?.[0]||25);
-  const rays=[],hits=[],corners=[],fan=[],nearEdge=[],nearFan=[];
+  const rays=[],hits=[],corners=[],fan=[],nearEdge=[],nearFan=[],fishHits=[];
   const cast=(a,b,checkChassis=false)=>{
    const d=fovDir(s,a,b).applyQuaternion(q);
    const room=intersectRoom(origin,d,range,min);
@@ -801,8 +817,19 @@ function drawRays(){
    const a=zones?zoneAngle(i,nc,H):samples?scanAngle(Math.round(i*(samples-1)/(nc-1)),samples,H):scanAngle(i,nc,H);
    const b=zones?zoneAngle(j,nr,V):nr===1?0:V*(j/(nr-1)-.5);
    const sample=cast(a,b,s.type!=="lidar2d"),{d,r}=sample;
-   if(r.valid)hits.push(...r.end.clone().addScaledVector(d,-.004).toArray());
-   if(s.type!=="lidar2d"&&r.distance>min&&(zones||flat||(j%2===0&&i%2===0)))rays.push(...innerPoint(sample).toArray(),...r.end.toArray());
+   if(r.valid&&active)hits.push(...r.end.clone().addScaledVector(d,-.004).toArray());
+   if(fixedFocus)fishHits.push(r.valid?r:null);
+   if(s.type!=="lidar2d"&&!fixedFocus&&r.distance>min&&(zones||flat||(j%2===0&&i%2===0)))rays.push(...innerPoint(sample).toArray(),...r.end.toArray());
+  }
+  if(fixedFocus){
+   const footprint=[];
+   for(let j=1;j<nr;j++)for(let i=1;i<nc;i++){
+    const row=j*nc+i,quad=[fishHits[row-nc-1],fishHits[row-nc],fishHits[row],fishHits[row-1]];
+    if(!quad[0]||!quad.every(hit=>hit?.surface===quad[0].surface))continue;
+    const normal=roomNormal(quad[0].surface);
+    for(const k of [0,1,2,0,2,3])footprint.push(...quad[k].end.clone().addScaledVector(normal,.001).toArray());
+   }
+   patch(footprint,color,.30);
   }
   if(flat){
    const n=Math.max(60,Math.ceil(s.hFov*2));
@@ -856,10 +883,10 @@ function drawRays(){
    }
   }else drawSegments(scanRays,rays,color,.9,!highlightCliff);
   if(scanRays.children.length)laserRoot.add(scanRays);
-  if(active||s.diagonalFov)glowDots(laserRoot,hits,color,zones?4.5:s.diagonalFov?2.5:5.5);
+  if(active)glowDots(laserRoot,hits,laserPointColor,zones?4.5:5.5);
   if(s.type!=="lidar2d"&&s.type!=="ultrasonic"&&!cameraTypes.has(s.type)){
    const beams=scanRays.children.map(({material})=>({material,opacity:material.opacity}));
-   const pulse=glowDots(laserRoot,hits,color,8);
+   const pulse=glowDots(laserRoot,hits,laserPointColor,8);
    if(pulse)pulse.visible=false;
    if(beams.length||pulse)samplingPulses.push({sensor:s,beams,pulse});
   }
@@ -902,7 +929,7 @@ function drawMovingBeam(){
   const hit=body?{end:body.point,distance:body.distance,valid:false}:room;
   const start=o.clone().addScaledVector(d,mmToM(s.minRange)),delta=hit.end.clone().sub(start),len=hit.distance-mmToM(s.minRange);if(len<1e-6)continue;
   const beam=new THREE.Mesh(new THREE.CylinderGeometry(.0032,.0032,len,10),new THREE.MeshBasicMaterial({color:0xffb43f,toneMapped:false,transparent:true,opacity:1,depthWrite:false}));beam.position.copy(start).addScaledVector(delta,.5);beam.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());movingBeamRoot.add(beam);
-  if(hit.valid)glowDots(movingBeamRoot,hit.end.clone().addScaledVector(d,-.004).toArray(),0xffdf79,9);
+  if(hit.valid)glowDots(movingBeamRoot,hit.end.clone().addScaledVector(d,-.004).toArray(),laserPointColor,9);
  }
 }
 
@@ -1124,18 +1151,39 @@ function showCustomModel(){
  $("cadDimensions").textContent="3D 模型外廓 "+modelSize.toArray().map(n=>Math.round(n*1000)).join(" × ")+" mm";
  roomRefresh();fitCamera();
 }
-async function importRobotModel(file){
+let modelImportGeneration=0;
+async function importRobotModel(file,unit,up){
+ const generation=++modelImportGeneration;
+ let model;
  try{
-  const bytes=await file.arrayBuffer();
-  if(bytes.byteLength<12||new DataView(bytes).getUint32(0,false)!==0x676c5446)throw Error("请选择独立的 GLB 文件");
-  const model=(await new GLTFLoader().parseAsync(bytes,"")).scene;
-  model.rotation.x=Math.PI/2;
-  const bounds=new THREE.Box3().setFromObject(model);
+  const ext=file.name.split(".").pop().toLowerCase();
+  $("footerStatus").textContent="正在载入 3D 模型 · "+file.name;
+  if(ext==="obj"){
+    const {OBJLoader}=await import("three/addons/loaders/OBJLoader.js");
+    model=new OBJLoader().parse(await file.text());
+  }else if(ext==="stl"){
+    const {STLLoader}=await import("three/addons/loaders/STLLoader.js");
+    const geometry=new STLLoader().parse(await file.arrayBuffer());
+    model=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color:0xaebac4,
+      side:THREE.DoubleSide,vertexColors:geometry.hasAttribute("color")}));
+  }else if(ext==="glb"){
+    const bytes=await file.arrayBuffer();
+    if(bytes.byteLength<12||new DataView(bytes).getUint32(0,false)!==0x676c5446)throw Error("GLB 文件头无效。");
+    model=(await new GLTFLoader().parseAsync(bytes,"")).scene;
+  }else throw Error("请选择 GLB、OBJ 或 STL 文件。");
+  if(generation!==modelImportGeneration){release(model);return;}
+  let hasMesh=false;
+  model.traverse(object=>{if(object.isMesh&&object.geometry?.getAttribute("position")?.count>=3)hasMesh=true;});
+  if(!hasMesh)throw Error("文件没有可显示的网格。");
+  const placed=new THREE.Group();placed.add(model);
+  placed.scale.setScalar(unit==="mm"?.001:1);
+  if(up==="y")placed.rotation.x=Math.PI/2;
+  const bounds=new THREE.Box3().setFromObject(placed);
   const size=bounds.getSize(new THREE.Vector3());
-  if(bounds.isEmpty()||!size.toArray().every(n=>Number.isFinite(n)&&n>0))throw Error("模型没有有效的三维尺寸");
+  if(bounds.isEmpty()||!size.toArray().every(Number.isFinite)||size.toArray().filter(n=>n>0).length<2)throw Error("模型尺寸无效。");
   const center=bounds.getCenter(new THREE.Vector3());
-  model.position.set(-center.x,-center.y,-bounds.min.z);
-  const root=new THREE.Group();root.add(model);
+  placed.position.set(-center.x,-center.y,-bounds.min.z);
+  const root=new THREE.Group();root.add(placed);
   const previous=customModel;
   customModel=root;scene.add(root);
   if(currentMode==="custom"){
@@ -1144,8 +1192,12 @@ async function importRobotModel(file){
   if(previous){scene.remove(previous);release(previous);}
   $("modelMode").querySelector('[value="custom"]').disabled=false;
   $("modelMode").value="custom";
+  setMainViewMode("simulation");
   $("footerStatus").textContent="3D 模型已导入 · "+file.name;
- }catch(error){$("footerStatus").textContent="导入失败 · "+error.message;}
+ }catch(error){
+  if(model&&!model.parent)release(model);
+  if(generation===modelImportGeneration)$("footerStatus").textContent="导入失败 · "+error.message;
+ }
 }
 function switchMode(mode){
   if(mode===currentMode)return;resetRobotPose();setRobotMoveMode(false);resetAlgorithm();
@@ -1390,10 +1442,16 @@ function syncPresetControls(s){
 function updatePropertyKeySummary(s){
   const typeName=catalog.find(c=>c.type===s.type)?.name||s.type;
   const sampleInfo=s.model==="LDS-50C-E"&&s.hz>0?` · 角步进 ${(360*s.hz/30000).toFixed(2)}°`:"";
+  const h=Number(s.hFov).toFixed(2),v=Number(s.vFov).toFixed(3);
+  const optics=isFixedFocusRgb(s)
+    ? `对角视场：${s.diagonalFov}° · 水平 ${h}° / 垂直 ${v}°（鱼眼估算）
+分辨率：${rgbCamera.width} × ${rgbCamera.height} · ${s.hz} fps · 定焦 ${rgbCamera.focusMm/1000} m
+焦距：${rgbCamera.focalLengthMm} mm · 光圈 F${rgbCamera.fNumber}`
+    : `视场：${Number(h)}° × ${Number(v)}° · 量程：${s.minRange}–${s.range} mm · 更新频率：${s.hz} Hz${s.type==="tofsense"?` · ${s.resolution} × ${s.resolution} 点阵`:""}${s.type==="lidar3d"?" · 固定视场":""}${sampleInfo}`;
   $("propertyKeySummary").textContent=`${typeName} · ${s.model||"未填写型号"}
 安装位置：X ${s.posMm[0]} / Y ${s.posMm[1]} / Z ${s.posMm[2]} mm
 姿态：Yaw ${s.yaw}° / Pitch ${s.pitch}° / Roll ${s.roll}°
-视场：${Number(Number(s.hFov).toFixed(2))}° × ${Number(Number(s.vFov).toFixed(3))}° · 量程：${s.minRange}–${s.range} mm · 更新频率：${s.hz} Hz${s.type==="tofsense"?` · ${s.resolution} × ${s.resolution} 点阵`:""}${s.type==="lidar3d"?" · 固定视场":""}${sampleInfo}`;
+${optics}`;
 }
 function fillProperties(s){
   $("emptyState").classList.add("hidden"); $("propertyPanel").classList.remove("hidden");
@@ -1404,7 +1462,10 @@ function fillProperties(s){
   $("pNote").value=s.note||"";$("resolutionField").classList.toggle("hidden",s.type!=="tofsense");$("pResolution").value=String(s.resolution||8);$("pMin").value=s.minRange;$("pHz").value=s.hz;syncAngleSliders(s);
   updatePropertyKeySummary(s);
   $("pVFovLabel").textContent=s.type==="lidar2d"?"垂直发散角 (°)":"垂直FOV (°)";
-  syncPresetControls(s);$("pRange").disabled=s.type==="imu";$("pMin").disabled=s.type==="imu";
+  const fixedFocus=isFixedFocusRgb(s);
+  $("pRangeFields").classList.toggle("hidden",fixedFocus);
+  $("pHzLabel").textContent=fixedFocus?"帧率 (fps)":"扫描 / 更新频率 (Hz)";
+  syncPresetControls(s);$("pRange").disabled=fixedFocus||s.type==="imu";$("pMin").disabled=fixedFocus||s.type==="imu";
   $("heightInfo").textContent="光学中心距参考地面："+(s.posMm[2]-groundZ*1000).toFixed(1)+" mm"+(s.type==="lidar2d"?"；水平单平面扫描，垂直发散角为 "+s.vFov+"°。":(lineTypes.has(s.type)?"；单扫描面，垂直FOV不参与计算。":""));
 }
 function selectSensor(id,openInspector=true){
@@ -1452,16 +1513,25 @@ function changeSensorPreset(event){
  }
  fillProperties(s);refreshSensors();
 }
+function restoreSensorPreset(s){
+ const builtin=initialCadSensors.find(sensor=>sensor.id===s.id&&sensor.type===s.type);
+ if(builtin)s.model=builtin.model;
+ for(const key of ["profile","pixelWidth","sampleCount","angleStep","diagonalFov","resolution"])delete s[key];
+ return Object.assign(s,sensorDefaults(s.type,s.model));
+}
 function resetSensorParameters(items){
- for(const s of items){
-   const builtin=initialCadSensors.find(sensor=>sensor.id===s.id&&sensor.type===s.type);
-   if(builtin)s.model=builtin.model;
-   for(const key of ["profile","pixelWidth","sampleCount","angleStep","diagonalFov","resolution"])delete s[key];
-   Object.assign(s,sensorDefaults(s.type,s.model));rebuildSensorObject(s);
- }
+ for(const s of items)rebuildSensorObject(restoreSensorPreset(s));
  const selected=sensors.find(s=>s.id===selectedId);
  if(selected)fillProperties(selected);
  refreshSensors();$("footerStatus").textContent="已恢复器件默认参数 · 保留安装位置和姿态";
+}
+function resetAllParameters(){
+ if(!confirm("将各模型布局中的器件参数恢复为默认值？保留器件、安装位置和姿态。"))return;
+ for(const [mode,items] of Object.entries(layouts)){
+  if(mode!==currentMode)layouts[mode]=items.map(restoreSensorPreset);
+ }
+ resetSensorParameters(sensors);
+ $("footerStatus").textContent="所有布局的器件参数已恢复默认";
 }
 function removeSensor(){
   if(!selectedId)return;
@@ -1532,6 +1602,11 @@ function runAnalysis(){
    const mm=heightMm/-direction.z;
    if(mm>sensor.range||mm<sensor.minRange)checks.push("主轴与地面交点超出有效测距区间");
   }
+  if(isFixedFocusRgb(sensor)){
+   checks.push("RGB 视场按对角角度估算；对焦距离 "+rgbCamera.focusMm/1000+" m");
+   rows.push({id:sensor.id,name:sensor.name,use,verdict:heightMm>0?"成像视场":"需核对",checks});
+   continue;
+  }
   if(sensor.type!=="imu"&&sensor.minRange>=sensor.range)checks.push("有效量程区间为空");
   const isSpatial=sensor.type!=="imu";
   const hit=isSpatial?intersectRoom(origin,direction,mmToM(sensor.range),mmToM(sensor.minRange)):null;
@@ -1581,18 +1656,15 @@ function algorithmRays(s){
  return {s,origin,rays,min:mmToM(s.minRange),max:mmToM(s.range)};
 }
 
-function signalColor(value){const c=new THREE.Color();c.setHSL((1-Math.max(0,Math.min(1,value)))*.66,.98,.56);return c;}
 function addIntensityCloud(points,values,baseSize){
  if(!points.length)return;
- const colors=[];for(const value of values){const c=signalColor(value);colors.push(c.r,c.g,c.b);}
  const geo=new THREE.BufferGeometry()
    .setAttribute('position',new THREE.Float32BufferAttribute(points,3))
-   .setAttribute('aEchoColor',new THREE.Float32BufferAttribute(colors,3))
    .setAttribute('aStrength',new THREE.Float32BufferAttribute(values,1));
  const mat=new THREE.ShaderMaterial({
    uniforms:{pixelRatio:{value:Math.min(window.devicePixelRatio||1,2)},baseSize:{value:baseSize}},
-   vertexShader:'attribute vec3 aEchoColor; attribute float aStrength; uniform float pixelRatio; uniform float baseSize; varying vec3 vColor; varying float vStrength; void main(){vColor=aEchoColor;vStrength=aStrength;vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;gl_PointSize=(baseSize+11.0*aStrength)*pixelRatio;}',
-   fragmentShader:'varying vec3 vColor; varying float vStrength; void main(){float d=length(gl_PointCoord-vec2(.5));if(d>.5)discard;float halo=1.-smoothstep(.18,.5,d);float core=1.-smoothstep(.02,.16,d);vec3 c=mix(vColor,vec3(1.),core*.62);gl_FragColor=vec4(c,halo*(.62+.38*vStrength));}',
+   vertexShader:'attribute float aStrength; uniform float pixelRatio; uniform float baseSize; varying float vStrength; void main(){vStrength=aStrength;vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;gl_PointSize=(baseSize+11.0*aStrength)*pixelRatio;}',
+   fragmentShader:'varying float vStrength; void main(){float d=length(gl_PointCoord-vec2(.5));if(d>.5)discard;float halo=1.-smoothstep(.18,.5,d);gl_FragColor=vec4(vec3(.45+.55*vStrength,.04,.04),halo*(.62+.38*vStrength));}',
    transparent:true,depthWrite:false,depthTest:false,toneMapped:false
  });
  const cloud=new THREE.Points(geo,mat);cloud.renderOrder=18;algorithmMapRoot.add(cloud);
@@ -1674,7 +1746,7 @@ async function runAlgorithm(){
  const lines=result.metrics.map(({name,emitted,valid,chassis,near,miss,sectors})=>
   name+" · "+valid+"/"+emitted+" 有效 · 机身 "+chassis+" · 盲距 "+near+" · 未命中 "+miss+(sectors?"\n前 / +X 侧 / 后 / −X 侧 "+sectors.join(" / "):""));
  $("algorithmResult").textContent=["墙地回波 "+cloudRows.length+" 点",...lines].join("\n");
- $("algorithmVisualSummary").textContent=result.metrics.length?"射线按首个交点分类，采样数为仿真设置；颜色为相对回波强度。":"当前布局没有有效深度器件。";
+ $("algorithmVisualSummary").textContent=result.metrics.length?"射线按首个交点分类，红点亮度和大小表示相对回波强度。":"当前布局没有有效深度器件。";
  applyMainViewMode();
 }
 function exportPointCloud(){
@@ -1707,12 +1779,6 @@ function downloadText(filename,text,mime){
   const a=document.createElement("a");a.href=url;a.download=filename;a.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-function exportConfig(){
-  layouts[currentMode]=serializeSensors();
-  const payload={tool:"Robot Sensor 3D Simulator",version:TOOL_VERSION,modelMode:currentMode,layouts,scene:sceneConfig(),activeSensors:serializeSensors(),exportedAt:new Date().toISOString(),
-    note:"传感器FOV/量程为用户配置值；3D 模型中的参考位置需通过光轴标定确认。"};
-  downloadText("Robot_Sensor_3D方案配置.json",JSON.stringify(payload,null,2),"application/json;charset=utf-8");
-}
 async function sensorWorkbook(){
  const [xlsx,table]=await Promise.all([
    import("https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs"),import("./sensor-table.mjs")
@@ -1731,55 +1797,34 @@ async function exportSensorTable(){
 async function importSensorTable(file){
  try{
    const targetMode=currentMode;
-   if(file.size>5*1024*1024)throw new Error("请选择不超过 5 MiB 的器件参数表。");
-   const {xlsx,table}=await sensorWorkbook();
-   const book=xlsx.read(await file.arrayBuffer(),{sheetRows:502});
-   const sheet=book.Sheets["器件参数"];
-   if(!sheet?.["!ref"])throw new Error("缺少「器件参数」工作表。请先用工具导出模板。");
-   const extent=xlsx.utils.decode_range(sheet["!fullref"]||sheet["!ref"]);
-   if(extent.e.r>500||extent.e.c>63)throw new Error("器件参数表超出支持的行列范围。");
-   if(Object.values(sheet).some(cell=>cell?.f))throw new Error("请将公式列粘贴为数值后再导入。");
-   const rows=xlsx.utils.sheet_to_json(sheet,{header:1,raw:true,defval:null,blankrows:false});
+   if(file.size>5*1024*1024)throw new Error("请选择不超过 5 MiB 的参数文件。");
+   let rows,table;
+   if(/\.json$/i.test(file.name)){
+    table=await import("./sensor-table.mjs");
+    const data=JSON.parse(await file.text());
+    const oldSensors=data.activeSensors??data.layouts?.[data.modelMode??data.mode??targetMode];
+    if(!Array.isArray(oldSensors)||!oldSensors.length||oldSensors.length>500)throw new Error("旧配置中没有可导入的器件参数。");
+    rows=table.sensorRows(oldSensors.map(normalizeSensor));
+   }else{
+    const workbook=await sensorWorkbook();table=workbook.table;
+    const {xlsx}=workbook,book=xlsx.read(await file.arrayBuffer(),{sheetRows:502});
+    const sheet=book.Sheets["器件参数"];
+    if(!sheet?.["!ref"])throw new Error("缺少「器件参数」工作表。请先用工具导出模板。");
+    const extent=xlsx.utils.decode_range(sheet["!fullref"]||sheet["!ref"]);
+    if(extent.e.r>500||extent.e.c>63)throw new Error("器件参数表超出支持的行列范围。");
+    if(Object.values(sheet).some(cell=>cell?.f))throw new Error("请将公式列粘贴为数值后再导入。");
+    rows=xlsx.utils.sheet_to_json(sheet,{header:1,raw:true,defval:null,blankrows:false});
+   }
    const next=table.sensorsFromRows(rows,new Set(catalog.map(item=>item.type))).map(normalizeSensor);
    if(currentMode!==targetMode)throw new Error("导入期间模型已切换，请重新选择文件。");
-   if(!confirm("用表格中的 "+next.length+" 个器件替换当前模型布局？"))return;
+   if(!confirm("用文件中的 "+next.length+" 个器件参数替换当前布局中的器件？模型和场景设置保持现状。"))return;
    const previous=selectedId;
    setPoseTool(null);clearSensorObjects();sensors=next;sensors.forEach(addSensorObject);
    selectedId=sensors.some(s=>s.id===previous)?previous:null;
    const selected=sensors.find(s=>s.id===selectedId);
    if(selected)fillProperties(selected);else showEmptyProperties();
-   refreshSensors();$("footerStatus").textContent="器件参数表已导入 · "+sensors.length+" 个器件";
- }catch(error){$("footerStatus").textContent="表格导入失败 · "+error.message;}
-}
-function importConfigFile(file){
-  const reader=new FileReader();
-  reader.onload=()=>{
-    try{
-      const obj=JSON.parse(reader.result);if(!["1.3","1.4","1.5","1.6","1.7","1.8","1.9","2.0","2.1.1","2.2","2.3","2.4","2.5","2.6","2.6.1","2.7","2.8","2.9","2.9.1",TOOL_VERSION].includes(obj.version)&&(obj.modelMode!=="generic"||obj.layouts?.cad?.length)){alert("旧版方案的坐标与当前 3D 模型不匹配，请按当前模型重新布置。");return;}
-      if(obj.modelMode==="custom"&&!customModel)throw new Error("请先导入此方案对应的 3D 模型。");
-      const incoming=obj.layouts??{[obj.modelMode==="generic"?"generic":"cad"]:obj.activeSensors};
-      const entries=Object.entries(incoming);
-      if(!entries.length||entries.some(([key,list])=>!["cad","generic","custom"].includes(key)||!Array.isArray(list)||
-        list.some(sensor=>!sensor||typeof sensor!=="object"||typeof sensor.id!=="string"||typeof sensor.type!=="string")||
-        auditSensorConfig(clone(list).map(normalizeSensor)).length)){
-        throw new Error("传感器方案含无效位置、量程或重复 ID。");
-      }
-      resetRobotPose();setRobotMoveMode(false);setPoseTool(null);restoreSceneConfig(obj.scene);
-      if(obj.layouts)layouts=obj.layouts;
-      else if(Array.isArray(obj.activeSensors))layouts[obj.modelMode||"cad"]=obj.activeSensors;
-      const mode=["generic","custom"].includes(obj.modelMode)?obj.modelMode:"cad";
-      $("modelMode").value=mode;
-      if(mode===currentMode){
-        sensors=clone(layouts[mode]||[]).map(normalizeSensor);
-        clearSensorObjects(); sensors.forEach(addSensorObject);
-        selectedId=null; showEmptyProperties(); renderSensorList(); updateStats();
-      }else{
-        if(activeModel)activeModel.visible=false;currentMode=mode;sensors=clone(layouts[mode]||[]).map(normalizeSensor);clearSensorObjects();if(mode==="cad"){if(genericModel)genericModel.visible=false;loadCadModel();$("genericFields").style.display="none";}else if(mode==="custom"){$("genericFields").style.display="none";showCustomModel();}else{if(cadModel)cadModel.visible=false;createGenericModel();$("genericFields").style.display="block";syncGenericShapeFields();}sensors.forEach(addSensorObject);selectedId=null;showEmptyProperties();renderSensorList();updateStats();
-      }
-      if(mode==="generic"){syncGenericShapeFields();createGenericModel();}else roomRefresh();applySavedRobotPose();$("footerStatus").textContent="配置导入完成";invalidateAnalysis();lastRayFrame=0;
-    }catch(e){alert("导入失败："+e.message);}
-  };
-  reader.readAsText(file);
+   refreshSensors();$("footerStatus").textContent="器件参数已导入 · "+sensors.length+" 个器件";
+ }catch(error){$("footerStatus").textContent="参数导入失败 · "+error.message;}
 }
 function animate(now=0){
  requestAnimationFrame(animate);const dt=Math.min(.1,Math.max(0,(now-lastTime)/1000));lastTime=now;
@@ -1798,7 +1843,7 @@ function drawSlam(){if(!slam)return;const c=$('slamCanvas'),box=c.getBoundingCli
  for(let y=0;y<slam.n;y++)for(let x=0;x<slam.n;x++){const v=slam.grid[y*slam.n+x],i=((slam.n-1-y)*slam.n+x)*4;let col=v>.7?[21,27,35]:v<-.35?[222,230,230]:[115,127,137];if(Math.abs(v)>.35)known++;if(v>.7)occupied++;img.data[i]=col[0];img.data[i+1]=col[1];img.data[i+2]=col[2];img.data[i+3]=255;}mc.putImageData(img,0,0);ctx.imageSmoothingEnabled=false;ctx.drawImage(map,px(slam.origin),py(slam.originY+slam.n*slam.res),slam.n*slam.res*scale,slam.n*slam.res*scale);
  const trace=(points,color,dash=[])=>{ctx.beginPath();ctx.strokeStyle=color;ctx.lineWidth=2*devicePixelRatio;ctx.setLineDash(dash);points.forEach((p,i)=>i?ctx.lineTo(px(p.x),py(p.y)):ctx.moveTo(px(p.x),py(p.y)));ctx.stroke();ctx.setLineDash([]);};
  if($('slamTruth').checked){for(const s of slam.segments)trace([{x:s[0],y:s[1]},{x:s[2],y:s[3]}],'#f1e1a1',[4,3]);trace(slam.truePath,'#7bda71',[5,3]);}trace(slam.odomPath,'#ff9f45',[5,4]);trace(slam.path,'#16e4c1');
- const pose=slam.pose,o=slam.sensor(pose);for(const r of slam.lastScan){if(!r.hit)continue;ctx.fillStyle=`hsl(${Math.round((1-r.intensity)*240)},95%,57%)`;ctx.fillRect(px(o.x+r.d*Math.cos(o.a+r.a)),py(o.y+r.d*Math.sin(o.a+r.a)),2.5*devicePixelRatio,2.5*devicePixelRatio);}
+ const pose=slam.pose,o=slam.sensor(pose);for(const r of slam.lastScan){if(!r.hit)continue;ctx.fillStyle=`hsl(0,95%,${30+30*r.intensity}%)`;ctx.fillRect(px(o.x+r.d*Math.cos(o.a+r.a)),py(o.y+r.d*Math.sin(o.a+r.a)),2.5*devicePixelRatio,2.5*devicePixelRatio);}
  ctx.fillStyle='#16e4c1';ctx.beginPath();ctx.arc(px(pose.x),py(pose.y),Math.max(4,modelSize.x*scale/2),0,Math.PI*2);ctx.fill();trace([pose,{x:pose.x+.32*Math.cos(pose.a),y:pose.y+.32*Math.sin(pose.a)}],'#143849');
  ctx.fillStyle='#fff';ctx.font=`${12*devicePixelRatio}px Arial`;ctx.fillText('1 m',20,28*devicePixelRatio);ctx.fillRect(20,34*devicePixelRatio,scale,2*devicePixelRatio);
  const err=Math.hypot(pose.x-slam.truth.x,pose.y-slam.truth.y),oe=Math.hypot(slam.odom.x-slam.truth.x,slam.odom.y-slam.truth.y);$('slamStats').textContent=`${slam.done?'路线完成':slamRunning?'运行中':'暂停'}\n扫描帧 ${slam.frame}\n当前有效回波 ${slam.lastScan.filter(r=>r.hit).length}\n已探测栅格 ${known}\n占据栅格 ${occupied}\n扫描匹配评分 ${slam.score.toFixed(3)}\n当前定位误差 ${(err*1000).toFixed(0)} mm\n纯里程计误差 ${(oe*1000).toFixed(0)} mm\n轨迹RMSE ${(1000*Math.sqrt(slam.errorSum/Math.max(1,slam.frame))).toFixed(0)} mm\n误差由仿真真值评估，不进入估计器。`;
@@ -2028,17 +2073,27 @@ $("modeSimulation").addEventListener("click",()=>setMainViewMode("simulation"));
 $("modePointCloud").addEventListener("click",()=>setMainViewMode("pointcloud"));
 $("modeSlam").addEventListener("click",()=>setMainViewMode("slam"));
 $("importRobotModel").addEventListener("click",()=>$("robotModelFile").click());
-$("robotModelFile").addEventListener("change",event=>{const file=event.target.files[0];event.target.value="";if(file)importRobotModel(file);});
+let pendingModelFile=null;
+$("robotModelFile").addEventListener("change",event=>{
+ const file=event.target.files[0];event.target.value="";
+ if(!file)return;
+ pendingModelFile=file;
+ $("modelImportUnit").value=/\.glb$/i.test(file.name)?"m":"mm";
+ $("modelImportUp").value=/\.stl$/i.test(file.name)?"z":"y";
+ $("modelImportOptions").returnValue="cancel";
+ $("modelImportOptions").showModal();
+});
+$("modelImportOptions").addEventListener("close",event=>{
+ const file=pendingModelFile;pendingModelFile=null;
+ if(file&&event.target.returnValue==="import")importRobotModel(file,$("modelImportUnit").value,$("modelImportUp").value);
+});
 $("modelMode").value=currentMode;
 $("modelMode").addEventListener("change",e=>switchMode(e.target.value));
 $("btnSave").addEventListener("click",saveScheme);
-$("btnExport").addEventListener("click",exportConfig);
-$("btnImport").addEventListener("click",()=>$("fileImport").click());
-$("fileImport").addEventListener("change",e=>{if(e.target.files[0])importConfigFile(e.target.files[0]);e.target.value="";});
 $("btnExportTable").addEventListener("click",exportSensorTable);
 $("btnImportTable").addEventListener("click",()=>$("tableImport").click());
 $("tableImport").addEventListener("change",event=>{const file=event.target.files[0];event.target.value="";if(file)importSensorTable(file);});
-$("btnResetDefaults").addEventListener("click",()=>resetSensorParameters(sensors));
+$("btnResetDefaults").addEventListener("click",resetAllParameters);
 $("btnPrint").addEventListener("click",()=>window.print());
 $("applySensor").addEventListener("click",()=>{applySensor();const s=sensors.find(x=>x.id===selectedId);if(s)fillProperties(s);});
 $("removeSensor").addEventListener("click",removeSensor);
