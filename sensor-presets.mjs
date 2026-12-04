@@ -3,21 +3,21 @@ export const rgbCamera={width:1920,height:1080,focusMm:3000,focalLengthMm:1.86,f
 export const isFixedFocusRgb=sensor=>sensor.type==="rgb"&&String(sensor.model).trim().toUpperCase()==="2M FF";
 export const presets = {
   "LDS-50C-E": {
-    defaults: {hFov:360, vFov:Math.atan(0.005)*180/Math.PI, minRange:100, hz:10, dims:[55.5,55.5,51.7]},
+    defaults: {hFov:360, vFov:Math.atan(0.005)*180/Math.PI, minRange:100, hz:10},
     modes: [
       ["low", "10% 反射率 · 15 m", {range:15000}],
       ["high", "90% 反射率 · 40 m", {range:40000}],
     ],
   },
   "SSL-20N": {
-    defaults: {hFov:110, vFov:0, minRange:30, hz:30, sampleCount:160, dims:[25.5,27.4,15]},
+    defaults: {hFov:110, vFov:0, minRange:30, hz:30, sampleCount:160},
     modes: [
       ["white", "白色靶面 · 80% / 400 mm", {range:400}],
       ["black", "黑色靶面 · 4% / 300 mm", {range:300}],
     ],
   },
   "DaBai DW2": {
-    defaults: {minRange:150, hz:15, pixelWidth:640, dims:[89.82,25.1,25.1]},
+    defaults: {minRange:150, hz:15, pixelWidth:640, baselineMm:40},
     modes: [
       ["depth", "深度 · 常规能级", {hFov:91, vFov:62, range:3000, minRange:150, hz:15, pixelWidth:640}],
       ["depth-high", "深度 · 高能级", {hFov:91, vFov:62, range:5000, minRange:150, hz:15, pixelWidth:640}],
@@ -27,11 +27,11 @@ export const presets = {
     ],
   },
   "2M FF": {
-    defaults: {hFov:fishEyeFov(180)[0], vFov:fishEyeFov(180)[1],
-      diagonalFov:180, minRange:0, range:0, hz:30},
+    // The data sheet gives the diagonal only. Match the V2.9 display frustum.
+    defaults: {hFov:120,vFov:80,diagonalFov:180,minRange:0,range:0,hz:30},
   },
   "TOFSense-M S": {
-    defaults: {hFov:45, vFov:45, minRange:15, hz:15, resolution:8, dims:[35.6,7,13]},
+    defaults: {hFov:45, vFov:45, minRange:15, hz:15, resolution:8},
     modes: [
       ["600lux", "600 lx · 4 m", {range:4000}],
       ["60klux", "60,000 lx · 2 m", {range:2000}],
@@ -43,10 +43,14 @@ export const presets = {
   },
 };
 
+export function canonicalSensorModel(model) {
+  const name=String(model??"").trim();
+  return Object.keys(presets).find(key=>key.toLowerCase()===name.toLowerCase())??name;
+}
+
 export function presetFor(model) {
-  const name=String(model??"").trim().toLowerCase();
-  const canonical=Object.keys(presets).find(key=>key.toLowerCase()===name);
-  return canonical?presets[canonical]:undefined;
+  const name=canonicalSensorModel(model);
+  return Object.hasOwn(presets,name)?presets[name]:undefined;
 }
 
 export function presetValues(model) {

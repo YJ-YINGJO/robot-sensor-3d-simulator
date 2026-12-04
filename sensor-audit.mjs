@@ -11,9 +11,6 @@ export function auditSensorConfig(sensors) {
     if (!Array.isArray(sensor.posMm) || sensor.posMm.length !== 3 || sensor.posMm.some(v => !Number.isFinite(Number(v)))) {
       issues.push(`${name}: invalid XYZ`);
     }
-    if (!Array.isArray(sensor.dims) || sensor.dims.length !== 3 || sensor.dims.some(v => !Number.isFinite(Number(v)) || Number(v) <= 0)) {
-      issues.push(`${name}: invalid housing dimensions`);
-    }
     for (const angle of ["yaw", "pitch", "roll"]) {
       if (sensor[angle] != null && !Number.isFinite(Number(sensor[angle]))) issues.push(`${name}: invalid ${angle}`);
     }
